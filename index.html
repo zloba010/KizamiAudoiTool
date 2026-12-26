@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kizamia ToolAudio</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "tone": "https://cdn.jsdelivr.net/npm/tone@15.0.4/+esm",
+    "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.29.0/dist/ort.min.js",
+    "web-audio-separation": "https://esm.sh/web-audio-separation@0.3.1"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+
+  <section id="screen-home" class="screen active">
+    <header class="home-header">
+      <h1>Kizamia <span>ToolAudio</span></h1>
+      <p>Аудио-инструменты прямо в браузере. Файлы не покидают ваше устройство.</p>
+    </header>
+    <div class="tool-grid">
+      <button class="tool-card" data-tool="effects">
+        <span class="tool-icon">🎚️</span>
+        <span class="tool-title">Улучшить звук</span>
+        <span class="tool-desc">Бас, реверб, эквалайзер, тон</span>
+      </button>
+      <button class="tool-card" data-tool="recorder">
+        <span class="tool-icon">🎙️</span>
+        <span class="tool-title">Диктофон</span>
+        <span class="tool-desc">Запись с микрофона</span>
+      </button>
+      <button class="tool-card" data-tool="vocal">
+        <span class="tool-icon">🎤</span>
+        <span class="tool-title">Вокал / Минус</span>
+        <span class="tool-desc">Удалить вокал или оставить только его</span>
+      </button>
+      <button class="tool-card disabled" disabled>
+        <span class="tool-icon">✂️</span>
+        <span class="tool-title">Обрезка</span>
+        <span class="tool-desc">Скоро</span>
+      </button>
+      <button class="tool-card disabled" disabled>
+        <span class="tool-icon">🔄</span>
+        <span class="tool-title">Конвертер</span>
+        <span class="tool-desc">Скоро</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Экран "Улучшить звук" (без изменений) -->
+  <section id="screen-effects" class="screen">
+    <header class="topbar">
+      <button id="btn-back" class="btn-ghost">← Назад</button>
+      <h2>Улучшить звук</h2>
+      <span id="file-name" class="file-name"></span>
+    </header>
+
+    <div class="workspace">
+      <div class="dropzone" id="dropzone">
+        <p>Перетащите аудиофайл сюда или <button id="btn-choose" class="link">выберите файл</button></p>
+        <small>MP3, WAV, OGG, FLAC, M4A…</small>
+      </div>
+      <input type="file" id="file-input" accept="audio/*" hidden>
+
+      <div class="editor" id="editor" hidden>
+        <div class="player">
+          <button id="btn-play" class="btn-primary" aria-label="Воспроизвести">▶</button>
+          <span id="time" class="time">0:00 / 0:00</span>
+        </div>
+
+        <div class="waveform-wrap" id="waveform-wrap" title="Кликните, чтобы перемотать">
+          <canvas id="waveform"></canvas>
+          <div class="playhead" id="playhead"></div>
+        </div>
+
+        <div class="effects">
+          <div class="effect-group">
+            <label>Низкий бас (30–60 Hz) <output id="out-bass">0 дБ</output></label>
+            <input type="range" id="bass" min="-12" max="12" step="0.5" value="0">
+          </div>
+          <div class="effect-group">
+            <label>Реверберация <output id="out-reverb">20%</output></label>
+            <input type="range" id="reverb" min="0" max="100" step="1" value="20">
+          </div>
+          <div class="effect-group">
+            <label>Высота тона <output id="out-pitch">0</output></label>
+            <input type="range" id="pitch" min="-12" max="12" step="1" value="0">
+          </div>
+        </div>
+
+        <div class="eq-section">
+          <h3>Эквалайзер (10 полос)</h3>
+          <div class="eq-horizontal" id="eq-horizontal">
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-0" min="-12" max="12" step="0.5" value="0" aria-label="80 Hz">
+              <span class="eq-label">80</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-1" min="-12" max="12" step="0.5" value="0" aria-label="160 Hz">
+              <span class="eq-label">160</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-2" min="-12" max="12" step="0.5" value="0" aria-label="320 Hz">
+              <span class="eq-label">320</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-3" min="-12" max="12" step="0.5" value="0" aria-label="640 Hz">
+              <span class="eq-label">640</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-4" min="-12" max="12" step="0.5" value="0" aria-label="1.25 kHz">
+              <span class="eq-label">1.25k</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-5" min="-12" max="12" step="0.5" value="0" aria-label="2.5 kHz">
+              <span class="eq-label">2.5k</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-6" min="-12" max="12" step="0.5" value="0" aria-label="5 kHz">
+              <span class="eq-label">5k</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-7" min="-12" max="12" step="0.5" value="0" aria-label="8 kHz">
+              <span class="eq-label">8k</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-8" min="-12" max="12" step="0.5" value="0" aria-label="12 kHz">
+              <span class="eq-label">12k</span>
+            </div>
+            <div class="eq-band">
+              <input type="range" class="eq-slider" id="eq-9" min="-12" max="12" step="0.5" value="0" aria-label="16 kHz">
+              <span class="eq-label">16k</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btn-reset" class="btn-ghost">Сбросить</button>
+          <button id="btn-export" class="btn-primary">Скачать результат</button>
+        </div>
+        <div id="status" class="status"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Экран "Диктофон" (без изменений, кроме удаления стилей) -->
+  <section id="screen-recorder" class="screen">
+    <header class="topbar">
+      <button id="btn-back-recorder" class="btn-ghost">← Назад</button>
+      <h2>Диктофон</h2>
+    </header>
+
+    <div class="recorder-workspace">
+      <div class="recorder-panel">
+        <div class="recorder-mic-row">
+          <label for="mic-select" class="recorder-label">Микрофон</label>
+          <select id="mic-select" class="recorder-select">
+            <option value="">По умолчанию</option>
+          </select>
+          <button id="btn-refresh-mics" class="recorder-icon-btn" title="Обновить список устройств">🔄</button>
+        </div>
+        <div id="mic-status" class="recorder-status"></div>
+      </div>
+
+      <div class="recorder-settings">
+        <div class="recorder-setting">
+          <label class="recorder-setting-toggle">
+            <input type="checkbox" id="opt-noise-reduction">
+            <span>Шумоподавление</span>
+          </label>
+          <small>Фильтр НЧ (60 Гц) + шумовой шлюз (RMS, attack 20 мс, release 300 мс)</small>
+        </div>
+        <div class="recorder-setting">
+          <label for="opt-noise-threshold">Порог шумового шлюза <output id="out-noise-threshold">-40 дБ</output></label>
+          <input type="range" id="opt-noise-threshold" min="-60" max="-20" step="1" value="-40" disabled>
+        </div>
+        <div class="recorder-setting">
+          <label class="recorder-setting-toggle">
+            <input type="checkbox" id="opt-compressor">
+            <span>Компрессор</span>
+          </label>
+          <small>threshold −20 дБ, ratio 3:1, attack 10 мс, release 200 мс, makeup +9.5 дБ</small>
+        </div>
+        <div class="recorder-setting">
+          <label class="recorder-setting-toggle">
+            <input type="checkbox" id="opt-normalize">
+            <span>Нормализация при скачивании</span>
+          </label>
+          <small>Пиковая к −1 dBFS, усиление не более +12 дБ. Применяется к WAV и MP3. Оригинал (WebM/OGG) не нормализуется.</small>
+        </div>
+      </div>
+
+      <div class="recorder-visual">
+        <canvas id="recorder-waveform" class="recorder-waveform"></canvas>
+        <div class="recorder-meter">
+          <div id="recorder-meter-fill" class="recorder-meter-fill"></div>
+        </div>
+      </div>
+
+      <div class="recorder-timer">
+        <span id="recorder-time">00:00</span>
+      </div>
+
+      <div class="recorder-controls">
+        <button id="btn-rec-start" class="btn-primary recorder-btn">⏺ Старт</button>
+        <button id="btn-rec-pause" class="btn-ghost recorder-btn" disabled>⏸ Пауза</button>
+        <button id="btn-rec-stop" class="btn-ghost recorder-btn" disabled>⏹ Стоп</button>
+      </div>
+
+      <div class="recordings-section">
+        <h3 class="recordings-title">Записи <span id="recordings-count" class="recordings-count">0</span></h3>
+        <div id="recordings-list" class="recordings-list"></div>
+        <div id="recordings-empty" class="recordings-empty">Пока нет записей. Нажмите «Старт», чтобы начать.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- НОВЫЙ ЭКРАН: Вокал / Минус -->
+  <section id="screen-vocal" class="screen">
+    <header class="topbar">
+      <button id="btn-back-vocal" class="btn-ghost">← Назад</button>
+      <h2>Вокал / Минус</h2>
+      <span id="vocal-file-name" class="file-name"></span>
+    </header>
+
+    <div class="workspace">
+      <div class="dropzone" id="vocal-dropzone">
+        <p>Перетащите аудиофайл сюда или <button id="vocal-btn-choose" class="link">выберите файл</button></p>
+        <small>MP3, WAV, OGG, FLAC, M4A…</small>
+      </div>
+      <input type="file" id="vocal-file-input" accept="audio/*" hidden>
+
+      <div class="vocal-panel" id="vocal-panel" hidden>
+        <div class="vocal-source">
+          <audio id="vocal-original-audio" controls preload="metadata"></audio>
+        </div>
+
+        <div class="vocal-modes">
+          <div class="vocal-mode">
+            <h3>Режим обработки</h3>
+            <div class="vocal-mode-options">
+              <label class="vocal-radio">
+                <input type="radio" name="vocal-mode" value="dsp" checked>
+                <span>Быстрый (DSP)</span>
+                <small>Фазовое вычитание. Мгновенно, без загрузки моделей.</small>
+              </label>
+              <label class="vocal-radio">
+                <input type="radio" name="vocal-mode" value="ai">
+                <span>AI (ONNX, MDX-Net)</span>
+                <small>Нейросеть. Качественно, но требует загрузки ~30–67 МБ и времени.</small>
+              </label>
+            </div>
+          </div>
+
+          <div class="vocal-mode">
+            <h3>Что извлечь</h3>
+            <div class="vocal-mode-options">
+              <label class="vocal-radio">
+                <input type="radio" name="vocal-target" value="instrumental" checked>
+                <span>Минус (удалить вокал)</span>
+              </label>
+              <label class="vocal-radio">
+                <input type="radio" name="vocal-target" value="vocals">
+                <span>Только вокал (а капелла)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="vocal-mode" id="vocal-ai-model-row" hidden>
+            <h3>Модель</h3>
+            <select id="vocal-ai-model" class="recorder-select">
+              <option value="UVR-MDX-NET-Voc_FT">UVR-MDX-NET-Voc_FT (67 МБ, удаляет весь вокал)</option>
+              <option value="UVR_MDXNET_KARA_2">UVR_MDXNET_KARA_2 (30 МБ, караоке — оставляет бэк-вокал)</option>
+              <option value="Kim_Vocal_2">Kim_Vocal_2 (67 МБ, удаляет весь вокал)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="vocal-actions">
+          <button id="vocal-btn-process" class="btn-primary">Обработать</button>
+          <span id="vocal-status" class="status"></span>
+        </div>
+
+        <div class="vocal-results" id="vocal-results" hidden>
+          <div class="vocal-result-card" id="vocal-result-vocals-card" hidden>
+            <h3>Вокал (а капелла)</h3>
+            <audio id="vocal-result-vocals" controls preload="metadata"></audio>
+            <div class="vocal-result-actions">
+              <button class="btn-ghost" id="vocal-download-vocals">⤓ Скачать WAV</button>
+            </div>
+          </div>
+
+          <div class="vocal-result-card" id="vocal-result-instrumental-card" hidden>
+            <h3>Инструментал (минус)</h3>
+            <audio id="vocal-result-instrumental" controls preload="metadata"></audio>
+            <div class="vocal-result-actions">
+              <button class="btn-ghost" id="vocal-download-instrumental">⤓ Скачать WAV</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

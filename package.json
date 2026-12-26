@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@soundtouchjs/audio-worklet": "^2.1.1"
+  }
+}
